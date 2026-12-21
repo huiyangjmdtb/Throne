@@ -937,6 +937,18 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     connect(ui->actionUrl_Test_Group, &QAction::triggered, this, [=,this]() {
         tests()->runUrlTests(Configs::dataManager->groupsRepo->CurrentGroup()->DisplayedProfiles());
     });
+    // One-click toolbar entries: the URL (real-connection latency) test for the whole current
+    // group, and latency sorting of the current group in either direction.
+    connect(ui->toolButton_url_test, &QToolButton::clicked, this, [this]() {
+        ui->actionUrl_Test_Group->trigger();
+    });
+    const auto sortByLatency = [this](bool descending) {
+        sortCurrentGroup({GroupSortMethod::ByLatency, descending});
+    };
+    connect(ui->toolButton_sort_latency_asc, &QToolButton::clicked, this, [sortByLatency]() { sortByLatency(false); });
+    connect(ui->toolButton_sort_latency_desc, &QToolButton::clicked, this, [sortByLatency]() { sortByLatency(true); });
+    connect(ui->actionSort_Latency_Ascending, &QAction::triggered, this, [sortByLatency]() { sortByLatency(false); });
+    connect(ui->actionSort_Latency_Descending, &QAction::triggered, this, [sortByLatency]() { sortByLatency(true); });
     connect(ui->actionSpeedtest_Current, &QAction::triggered, this, [=,this]()
     {
         if (runningSnapshot() != nullptr)

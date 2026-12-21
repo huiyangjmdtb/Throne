@@ -1,3 +1,10 @@
+#### 1.4.7-custom.1
+
+* Custom build based on the official 1.4.7 release (Windows x64 only)
+* Add a toolbar button that runs the URL (real-connection latency) test for the current group
+* Add toolbar buttons and context-menu entries to sort the current group by latency, fastest or slowest first
+* Failed and untested profiles now stay at the bottom in both sort directions
+
 #### 1.4.7
 
 * Add IKEv2 profiles

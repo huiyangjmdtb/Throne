@@ -249,6 +249,63 @@ QToolButton::menu-indicator {
        </widget>
       </item>
       <item>
+       <widget class="QToolButton" name="toolButton_url_test">
+        <property name="toolTip">
+         <string>Test the real-connection latency of every profile in the current group (URL test)</string>
+        </property>
+        <property name="text">
+         <string>Latency test</string>
+        </property>
+        <property name="iconSize">
+         <size>
+          <width>24</width>
+          <height>24</height>
+         </size>
+        </property>
+        <property name="toolButtonStyle">
+         <enum>Qt::ToolButtonStyle::ToolButtonTextUnderIcon</enum>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QToolButton" name="toolButton_sort_latency_asc">
+        <property name="toolTip">
+         <string>Sort the current group by latency, fastest first; failed and untested profiles stay last</string>
+        </property>
+        <property name="text">
+         <string>Latency ↑</string>
+        </property>
+        <property name="iconSize">
+         <size>
+          <width>24</width>
+          <height>24</height>
+         </size>
+        </property>
+        <property name="toolButtonStyle">
+         <enum>Qt::ToolButtonStyle::ToolButtonTextUnderIcon</enum>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QToolButton" name="toolButton_sort_latency_desc">
+        <property name="toolTip">
+         <string>Sort the current group by latency, slowest first; failed and untested profiles stay last</string>
+        </property>
+        <property name="text">
+         <string>Latency ↓</string>
+        </property>
+        <property name="iconSize">
+         <size>
+          <width>24</width>
+          <height>24</height>
+         </size>
+        </property>
+        <property name="toolButtonStyle">
+         <enum>Qt::ToolButtonStyle::ToolButtonTextUnderIcon</enum>
+        </property>
+       </widget>
+      </item>
+      <item>
        <widget class="StartStopButton" name="toolButton_startstop">
         <property name="focusPolicy">
          <enum>Qt::FocusPolicy::TabFocus</enum>
@@ -755,6 +812,8 @@ QToolButton::menu-indicator {
     <addaction name="menu_find_warp_endpoint"/>
     <addaction name="separator"/>
     <addaction name="menu_test_selected"/>
+    <addaction name="actionSort_Latency_Ascending"/>
+    <addaction name="actionSort_Latency_Descending"/>
     <addaction name="menu_share_item"/>
     <addaction name="menu_clone"/>
     <addaction name="menu_pin"/>
@@ -1156,6 +1215,22 @@ QToolButton::menu-indicator {
    </property>
    <property name="visible">
     <bool>true</bool>
+   </property>
+  </action>
+  <action name="actionSort_Latency_Ascending">
+   <property name="text">
+    <string>Sort by latency (fastest first)</string>
+   </property>
+   <property name="toolTip">
+    <string>Sort the current group by latency, fastest first; failed and untested profiles stay last</string>
+   </property>
+  </action>
+  <action name="actionSort_Latency_Descending">
+   <property name="text">
+    <string>Sort by latency (slowest first)</string>
+   </property>
+   <property name="toolTip">
+    <string>Sort the current group by latency, slowest first; failed and untested profiles stay last</string>
    </property>
   </action>
   <action name="menu_resolve_selected">

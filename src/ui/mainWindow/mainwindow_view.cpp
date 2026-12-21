@@ -494,6 +494,14 @@ void MainWindow::refresh_action_states() {
     ui->actionCompound_Test_Selected->setEnabled(anySelected);
     ui->menu_find_warp_endpoint->setEnabled(selectedRows == 1 && warpFinderTarget() != nullptr);
 
+    const auto currentGroup = Configs::dataManager->groupsRepo->CurrentGroup();
+    const bool hasProfiles = currentGroup != nullptr && !currentGroup->Profiles().isEmpty();
+    ui->toolButton_url_test->setEnabled(hasProfiles);
+    ui->toolButton_sort_latency_asc->setEnabled(hasProfiles);
+    ui->toolButton_sort_latency_desc->setEnabled(hasProfiles);
+    ui->actionSort_Latency_Ascending->setEnabled(hasProfiles);
+    ui->actionSort_Latency_Descending->setEnabled(hasProfiles);
+
     const bool running = runningSnapshot() != nullptr;
     ui->actionSpeedtest_Current->setEnabled(running);
     ui->actionUpdate_Rule_Sets->setEnabled(running);

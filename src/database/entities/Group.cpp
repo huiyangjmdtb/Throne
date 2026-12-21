@@ -227,16 +227,13 @@ namespace Configs
         // Fields a method leaves unset stay equal, so one comparison serves every method.
         struct SortKey {
             bool missing = false;
+            // Rows without a rankable value sink below ranked rows in either direction:
+            // 1 = tunnel up but no measured latency, 2 = failed or never tested.
+            int sink = 0;
             int level = 0;
             double number = 0;
             QString text;
         };
-
-        int latencyForSort(int latency) {
-            if (latency == 0 || latency == kLatencyInconclusive) return 100000;
-            if (latency < 0) return 99999;
-            return latency;
-        }
 
         class SortRule {
         public:
@@ -266,7 +263,8 @@ namespace Configs
                     key.level = static_cast<int>(security.level);
                     key.text = security.transport + security.label;
                 } else if (byLatency) {
-                    key.number = latencyForSort(profile->latency);
+                    if (profile->latency > 0) key.number = profile->latency;
+                    else key.sink = profile->latency == kLatencyConnectOnly ? 1 : 2;
                 } else if (method == GroupSortMethod::ByTestResult) {
                     if (group.test_sort_by == testBy::dlSpeed) key.number = bitrateToBps(profile->dl_speed);
                     else if (group.test_sort_by == testBy::ulSpeed) key.number = bitrateToBps(profile->ul_speed);
@@ -282,6 +280,7 @@ namespace Configs
             // A profile that cannot be loaded goes last in either direction.
             [[nodiscard]] bool less(const SortKey &a, const SortKey &b) const {
                 if (a.missing != b.missing) return b.missing;
+                if (a.sink != b.sink) return a.sink < b.sink;
                 return descending ? ascending(b, a) : ascending(a, b);
             }
 

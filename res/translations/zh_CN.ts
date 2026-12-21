@@ -8968,6 +8968,38 @@ Close without saving?</source>
         <translation>URL 测试</translation>
     </message>
     <message>
+        <source>Latency test</source>
+        <translation>真连接延迟</translation>
+    </message>
+    <message>
+        <source>Latency ↑</source>
+        <translation>延迟升序</translation>
+    </message>
+    <message>
+        <source>Latency ↓</source>
+        <translation>延迟降序</translation>
+    </message>
+    <message>
+        <source>Sort by latency (fastest first)</source>
+        <translation>按延迟升序（最快在前）</translation>
+    </message>
+    <message>
+        <source>Sort by latency (slowest first)</source>
+        <translation>按延迟降序（最慢在前）</translation>
+    </message>
+    <message>
+        <source>Test the real-connection latency of every profile in the current group (URL test)</source>
+        <translation>测试当前分组全部节点的真连接延迟（URL 测试）</translation>
+    </message>
+    <message>
+        <source>Sort the current group by latency, fastest first; failed and untested profiles stay last</source>
+        <translation>将当前分组按延迟升序排列，最快在前；失败和未测节点始终排在最后</translation>
+    </message>
+    <message>
+        <source>Sort the current group by latency, slowest first; failed and untested profiles stay last</source>
+        <translation>将当前分组按延迟降序排列，最慢在前；失败和未测节点始终排在最后</translation>
+    </message>
+    <message>
         <source>Resolve domain</source>
         <translation>解析域名</translation>
     </message>
