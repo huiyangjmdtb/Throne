@@ -1,0 +1,254 @@
+# Custom Windows x64 build for this fork, reusing the upstream build steps from
+# build.yml (build-go windows/amd64, dashboard, build-cpp windows x64) and
+# publishing a portable zip as a GitHub Release. The upstream workflow also
+# builds every other platform and publishes to AUR/Homebrew/Pages with
+# upstream secrets, so it cannot run as-is in this fork.
+name: Windows custom build
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "custom/**"
+permissions:
+  contents: read
+env:
+  GO_VERSION: "1.27.5"
+  GO_LEGACY_REV: "1"
+  PROTOC_VERSION: "36.2"
+  CRONET_GO_REF: "e06f659afd6fa1dcafde3a1e15a6e88b7f4b2ede"
+  QT_BUILD_REV: "1"
+jobs:
+  changelog:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Reading the version
+        id: version
+        run: |
+          version=$(awk '{ sub(/\r$/, "") } /^#### / { print substr($0, 6); exit }' CHANGELOG.md | xargs)
+          if [[ ! "$version" =~ ^[0-9A-Za-z][0-9A-Za-z._+-]*$ ]]; then
+            echo "::error::CHANGELOG.md's first '#### ' heading is '$version', not a version"
+            exit 1
+          fi
+          echo "Version $version"
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+  build-go:
+    runs-on: ubuntu-22.04
+    env:
+      DEST: ${{ github.workspace }}/deployment/windows-amd64
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Cache Common Download
+        id: cache-common
+        uses: actions/cache@v6.1.0
+        with:
+          path: artifacts.tgz
+          key: CommonCache-windows-amd64-${{ hashFiles('script/build_go.sh', 'core/**') }}-${{ env.GO_VERSION }}-${{ env.GO_LEGACY_REV }}-${{ env.CRONET_GO_REF }}
+      - name: Install Golang
+        if: steps.cache-common.outputs.cache-hit != 'true'
+        uses: actions/setup-go@v7.0.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: |
+            core/go.sum
+      - name: Install Protoc
+        if: steps.cache-common.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          curl -fLso "$RUNNER_TEMP/protoc.zip" "https://github.com/protocolbuffers/protobuf/releases/download/v$PROTOC_VERSION/protoc-$PROTOC_VERSION-linux-x86_64.zip"
+          unzip -q "$RUNNER_TEMP/protoc.zip" -d "$RUNNER_TEMP/protoc"
+          echo "$RUNNER_TEMP/protoc/bin" >> "$GITHUB_PATH"
+      - name: Installing protoc-gen-go
+        if: steps.cache-common.outputs.cache-hit != 'true'
+        run: |
+          go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12
+          go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.6.2
+      - name: Build golang parts
+        if: steps.cache-common.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          GOOS=windows GOARCH=amd64 ./script/build_go.sh
+      - name: Tar files
+        if: steps.cache-common.outputs.cache-hit != 'true'
+        run: tar czf artifacts.tgz ./deployment
+      - name: Uploading Artifact
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: Throne-${{ github.sha }}-Common-windows-amd64
+          path: artifacts.tgz
+          compression-level: 0
+  dashboard:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checking out the web dashboard
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: SagerNet/sing-box-dashboard
+          ref: gh-pages
+          path: dashboard
+      - name: Cutting the emoji font down to flags
+        run: |
+          shopt -s nullglob
+          fonts=(dashboard/assets/noto-color-emoji-*.woff2)
+          [ ${#fonts[@]} -gt 0 ] || echo "::warning::The web dashboard no longer bundles noto-color-emoji; nothing was cut down"
+          for font in "${fonts[@]}"; do
+            if pipx run --spec 'fonttools[woff,lxml]==4.68.0' pyftsubset "$font" --output-file="$font.flags" --flavor=woff2 \
+                --layout-features='*' --unicodes='U+1F1E6-1F1FF,U+1F3F3,U+1F3F4,U+1F3C1,U+1F6A9,U+1F38C,U+E0020-E007F,U+200D,U+FE0F,U+2620,U+26A7,U+1F308'; then
+              mv "$font.flags" "$font"
+            else
+              rm -f "$font.flags"
+              echo "::warning::Cutting $font down to flags failed; the full font ships"
+            fi
+          done
+          test -f dashboard/index.html
+      - name: Uploading Artifact
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: Dashboard-${{ github.sha }}
+          path: dashboard
+          if-no-files-found: error
+  build-cpp:
+    needs:
+      - changelog
+      - build-go
+      - dashboard
+    runs-on: windows-2022
+    env:
+      INPUT_VERSION: ${{ needs.changelog.outputs.version }}
+      DEST: ${{ github.workspace }}/deployment/windows-amd64
+      DEST_SUFFIX: windows-amd64
+      ARCH: x64
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Downloading the web dashboard
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: Dashboard-${{ github.sha }}
+          path: res/dashboard
+      - name: Install MSVC compiler
+        shell: pwsh
+        env:
+          MSVC_ARCH: x64
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -prerelease -property installationPath
+          if (-not $vs) { throw 'Visual Studio not found' }
+          $bat = Join-Path $env:RUNNER_TEMP 'vcvars.cmd'
+          Set-Content -LiteralPath $bat -Encoding ascii -Value "@call `"$vs\VC\Auxiliary\Build\vcvarsall.bat`" $env:MSVC_ARCH >nul && set"
+          $vars = & $bat
+          if (-not ($vars -ceq "VSCMD_ARG_TGT_ARCH=$env:MSVC_ARCH")) { throw "vcvarsall.bat $env:MSVC_ARCH did not set up the $env:MSVC_ARCH tools" }
+          $changed = foreach ($line in $vars) {
+            $name, $value = $line -split '=', 2
+            if ($null -ne $value -and $value -cne [Environment]::GetEnvironmentVariable($name)) { "$name=$value" }
+          }
+          Add-Content -LiteralPath $env:GITHUB_ENV -Value $changed
+      - name: Setup compiler cache
+        uses: hendrikmuhs/ccache-action@v1.2.24
+        with:
+          key: windows-amd64-6.12.1
+          variant: sccache
+          max-size: 500M
+      - name: Download Artifacts
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: Throne-${{ github.sha }}-Common-windows-amd64
+          path: download-artifact
+      - name: Windows - Cache Qt and OpenSSL
+        id: cache-winqt
+        uses: actions/cache@v6.1.0
+        with:
+          path: |
+            qt.7z
+            openssl.7z
+          key: WinQt-6.12.1-x64-${{ env.QT_BUILD_REV }}
+      - name: Windows - Download Qt and OpenSSL
+        shell: bash
+        if: steps.cache-winqt.outputs.cache-hit != 'true'
+        run: |
+          curl -fL -o qt.7z https://github.com/throneproj/buildqt/releases/download/Qt_6.12.1/Qt_6.12.1_x64.7z
+          curl -fL -o openssl.7z https://github.com/throneproj/env_windows_legacy/releases/download/latest/openssl_x64.7z
+      - name: Windows - Generate MakeFile and Build
+        shell: bash
+        run: |
+          7z x qt.7z
+          7z x openssl.7z
+          export CMAKE_PREFIX_PATH=$PWD/Qt/lib/cmake
+          export OPENSSL_ROOT_DIR=$PWD/openssl
+          mkdir build
+          cd build
+          curl -fLso srslist.h "https://raw.githubusercontent.com/throneproj/routeprofiles/rule-set/srslist.h"
+          cmake -GNinja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache ..
+          ninja
+          cd ..
+          ./script/deploy_windows.sh
+      - name: Tar files
+        shell: bash
+        run: tar czf artifacts.tgz ./deployment
+      - name: Uploading Artifact
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: Throne-${{ github.sha }}-windows-amd64
+          path: artifacts.tgz
+          compression-level: 0
+  pack:
+    needs:
+      - changelog
+      - build-cpp
+    runs-on: windows-latest
+    env:
+      TAG: ${{ needs.changelog.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Download Artifacts
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: Throne-${{ github.sha }}-windows-amd64
+          path: download-artifact
+      - name: Pack portable zip
+        shell: bash
+        run: |
+          set -euo pipefail
+          tar xzf download-artifact/artifacts.tgz --exclude='*.pdb'
+          test -f deployment/windows-amd64/Throne.exe
+          mkdir -p pack
+          cp -r deployment/windows-amd64 pack/Throne
+          cd pack
+          7z a -tzip -mx=5 -bd -bso0 "../Throne-$TAG-windows64.zip" Throne
+          cd ..
+          ls -l "Throne-$TAG-windows64.zip"
+      - name: Uploading Artifact
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: Pack-${{ github.sha }}-windows
+          path: Throne-*-windows64.zip
+          if-no-files-found: error
+          compression-level: 0
+  publish:
+    needs:
+      - changelog
+      - pack
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.changelog.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Download Artifacts
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: Pack-${{ github.sha }}-windows
+          path: deployment
+      - name: Publish Release
+        run: |
+          set -euo pipefail
+          ls -l deployment
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" deployment/Throne-*-windows64.zip --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "Throne $TAG (Windows 10 x64 定制版)" --notes-file .github/release_notes_custom.md
+          else
+            gh release create "$TAG" deployment/Throne-*-windows64.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Throne $TAG (Windows 10 x64 定制版)" --notes-file .github/release_notes_custom.md
+          fi
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY"
