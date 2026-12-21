@@ -215,8 +215,12 @@ namespace Configs
                 case GroupSortMethod::ById:
                     return false;
                 case GroupSortMethod::ByTestResult:
-                case GroupSortMethod::ByLatency:
                     return input == SortInput::Membership || input == SortInput::TestResult;
+                case GroupSortMethod::ByLatency:
+                    // Latency order changes only on an explicit sort (toolbar, context menu or
+                    // header click, all via ResortLater) or a membership change. A latency test
+                    // only updates the shown result; it never reorders rows on its own.
+                    return input == SortInput::Membership;
                 case GroupSortMethod::ByTraffic:
                     return input == SortInput::Membership || input == SortInput::Traffic;
                 default:
@@ -352,6 +356,10 @@ namespace Configs
     }
 
     bool Group::SortReads(SortInput input) const {
+        // A latency sort persisted by an older build as ByTestResult follows the
+        // same rule as ByLatency: test results alone never reorder rows.
+        if (sort.method == GroupSortMethod::ByTestResult && test_sort_by == testBy::latency)
+            return input == SortInput::Membership;
         return sortReads(sort.method, input);
     }
 

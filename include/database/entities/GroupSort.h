@@ -12,6 +12,8 @@ namespace GroupSortMethod {
         ByTraffic,
         BySecurity,
         // ByTestResult pinned to latency, whatever the group's test_sort_by.
+        // Unlike ByTestResult, new latency results do not re-sort: ordering by
+        // latency happens only when the user explicitly asks for it.
         ByLatency,
     };
 }

@@ -1,3 +1,8 @@
+#### 1.4.7-custom.2
+
+* Latency tests now only show their results; rows are reordered by latency only when the ascending/descending sort buttons (or menu entries) are clicked, never automatically after a test
+* Everything else is unchanged from 1.4.7-custom.1
+
 #### 1.4.7-custom.1
 
 * Custom build based on the official 1.4.7 release (Windows x64 only)
